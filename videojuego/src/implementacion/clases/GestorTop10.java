@@ -116,7 +116,12 @@ public class GestorTop10 {
             System.err.println("Error al guardar puntuaciones: " + e.getMessage());
         }
     }
-
+ 
+    public void limpiarPuntuaciones() {
+        puntuaciones.clear();
+        guardarPuntuaciones();
+    }
+ 
     // Obtener top 10
     public List<PuntuacionJugador> obtenerTop10() {
         return new ArrayList<>(puntuaciones);

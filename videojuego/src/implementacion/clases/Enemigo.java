@@ -7,7 +7,7 @@ import javafx.scene.shape.Rectangle;
 import implementacion.juego;
 
 public class Enemigo extends ObjetoJuego {
-    private int tipo; // 1, 2, 3 para diferentes tipos de enemigos
+    private int tipo; // 1: Carro Azul, 2: Camión Pesado
     private int vidas;
     private double velocidadX;
     private double velocidadY;
@@ -19,51 +19,90 @@ public class Enemigo extends ObjetoJuego {
         this.velocidadX = 0;
         this.velocidadY = velocidad;
         
-        // Establecer dimensiones según el tipo
-        Image img = juego.imagenes.get(nombreImagen);
-        if (img != null && !img.isError()) {
-            this.ancho = (int) img.getWidth();
-            this.alto = (int) img.getHeight();
+        configurarDimensiones();
+    }
+
+    private void configurarDimensiones() {
+        if (tipo == 2) {
+            // Camión Pesado
+            this.ancho = 70;
+            this.alto = 155;
         } else {
-            this.ancho = 50;
-            this.alto = 50;
+            // Carro naranja / carro azul un poco más pequeño
+            this.ancho = 68;
+            this.alto = 105;
         }
     }
 
     @Override
     public void pintar(GraphicsContext graficos) {
-        if (vidas > 0 && juego.imagenes.containsKey(nombreImagen) && juego.imagenes.get(nombreImagen) != null && !juego.imagenes.get(nombreImagen).isError()) {
-            graficos.drawImage(juego.imagenes.get(nombreImagen), x, y, 50, 50);
+        if (vidas > 0 && juego.imagenes.containsKey(nombreImagen) 
+                && juego.imagenes.get(nombreImagen) != null 
+                && !juego.imagenes.get(nombreImagen).isError()) {
+            
+            Image img = juego.imagenes.get(nombreImagen);
+
+            if (tipo == 1) { 
+                // CARRO AZUL: Rotación 90° con dimensiones mayores
+                graficos.save();
+                
+                double centroX = this.x + (this.ancho / 2.0);
+                double centroY = this.y + (this.alto / 2.0);
+                graficos.translate(centroX, centroY);
+                
+                graficos.rotate(90); 
+                
+                // Mantiene la relación de aspecto corregida con la nueva escala
+                graficos.drawImage(
+                    img, 
+                    -(this.alto / 2.0), 
+                    -(this.ancho / 2.0), 
+                    this.alto, 
+                    this.ancho
+                );
+                
+                graficos.restore();
+            } else {
+                // CAMIÓN PESADO
+                graficos.drawImage(img, this.x, this.y, this.ancho, this.alto);
+            }
+
         } else if (vidas > 0) {
-            graficos.setFill(Color.RED);
-            graficos.fillOval(x, y, 50, 50);
-            graficos.setStroke(Color.BLACK);
-            graficos.strokeOval(x, y, 50, 50);
+            graficos.setFill(Color.BLUE);
+            graficos.fillRect(x, y, this.ancho, this.alto);
         }
     }
 
     @Override
     public void mover() {
-        // Los enemigos se mueven hacia abajo (scroll vertical)
-        y += velocidadY;
-        x += velocidadX;
+        this.y += velocidadY;
+        this.x += velocidadX;
     }
 
     public void moveTowardPlayer(JugadorAnimado jugador) {
-        // Movimiento inteligente hacia el jugador
-        int distanciaX = jugador.getX() - (int)this.x;
-        int distanciaY = jugador.getY() - (int)this.y;
-        
-        // Normalizar velocidad diagonal
-        double distancia = Math.sqrt(distanciaX * distanciaX + distanciaY * distanciaY);
-        if (distancia > 0) {
-            velocidadX = (velocidad * distanciaX) / distancia;
-            velocidadY = (velocidad * distanciaY) / distancia;
+        if (this.tipo == 1) { 
+            // El carro azul busca la columna del jugador suavemente
+            double centroEnemigoX = this.x + (this.ancho / 2.0);
+            double centroJugadorX = jugador.getX() + (jugador.getAncho() / 2.0);
+            
+            double diferenciaX = centroJugadorX - centroEnemigoX;
+
+            if (Math.abs(diferenciaX) > 15) {
+                if (diferenciaX > 0) {
+                    this.velocidadX = 1.0; 
+                } else {
+                    this.velocidadX = -1.0;
+                }
+            } else {
+                this.velocidadX = 0;
+            }
+        } else {
+            this.velocidadX = 0;
         }
     }
 
     public Rectangle obtenerRectangulo() {
-        return new Rectangle(x + 7, y + 7, 36, 36);  
+        return new Rectangle((int)x, (int)y, this.ancho, this.alto);  
     }
 
     public int getTipo() {
@@ -72,6 +111,7 @@ public class Enemigo extends ObjetoJuego {
 
     public void setTipo(int tipo) {
         this.tipo = tipo;
+        configurarDimensiones();
     }
 
     public int getVidas() {

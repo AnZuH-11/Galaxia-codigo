@@ -1,7 +1,6 @@
 package implementacion.clases;
 
 import java.util.HashMap;
-import java.util.ArrayList;
 import implementacion.juego;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -15,9 +14,6 @@ public class JugadorAnimado extends ObjetoJuego {
     private String animacionActual;
     private int direccion = 1; //1 para derecha, -1 para izquierda
     private boolean agachado = false;
-    private ArrayList<Proyectil> proyectiles;
-    private long ultimoDisparo = 0;
-    private long tiempoEntreDisparos = 100; // ms entre disparos (disparos dobles)
     private int posicionYMinima = 0; // El jugador ahora puede llegar hasta arriba de la pantalla
     private int posicionYMaxima = 400; // El jugador no puede bajar más de esto
  
@@ -37,9 +33,10 @@ public class JugadorAnimado extends ObjetoJuego {
     public JugadorAnimado(int x, int y, String nombreImagen, int velocidad, int vidas, String animacionActual) {
         super(x, y, nombreImagen, velocidad);
         this.vidas = vidas;
+        this.ancho = 80;
+        this.alto = 80;
         this.animacionActual = animacionActual;
         this.animaciones = new HashMap<String, Animacion>();
-        this.proyectiles = new ArrayList<>();
         inicializarAnimaciones();
     }
 
@@ -52,11 +49,11 @@ public class JugadorAnimado extends ObjetoJuego {
 
 
     public void inicializarAnimaciones() {
-        // Para la nave simple de galaxia, solo necesitamos una imagen
+        // Para el vehículo simple, solo necesitamos una imagen
         Rectangle coordenadas[] = {
-            new Rectangle(0, 0, 64, 64) // Tamaño de la nave
+            new Rectangle(0, 0, 64, 64) // Tamaño del vehículo
         };
-        Animacion animacion = new Animacion(0.1, juego.imagenes.get("Nave"), coordenadas);
+        Animacion animacion = new Animacion(0.1, juego.imagenes.get("Carro"), coordenadas);
         animaciones.put("correr", animacion);
         animaciones.put("descanso", animacion);
        // animaciones.put("salto", animacion);
@@ -73,60 +70,28 @@ public class JugadorAnimado extends ObjetoJuego {
     }
     */
 
-    public void disparar() {
-        long ahora = System.currentTimeMillis();
-        if (ahora - ultimoDisparo > tiempoEntreDisparos) {
-            Proyectil proyectil = new Proyectil(x + 20, y - 10, "proyectil", 7, 10);
-            proyectiles.add(proyectil);
-            ultimoDisparo = ahora;
-        }
-    }
-
-    public ArrayList<Proyectil> getProyectiles() {
-        return proyectiles;
-    }
-
-    public void eliminarProyectil(int indice) {
-        if (indice >= 0 && indice < proyectiles.size()) {
-            proyectiles.remove(indice);
-        }
-    }
-
-   public void limpiarProyectiles() {
-    for (int i = proyectiles.size() - 1; i >= 0; i--) {
-        Proyectil p = proyectiles.get(i);
-
-        if (!p.isActivo() || p.getY() < 0) {
-            proyectiles.remove(i);
-        }
-    }
-}
     public void calcularFrame(double t){
-        // Las animaciones no se usan actualmente - la nave se dibuja directamente
+        // Las animaciones no se usan actualmente - el vehículo se dibuja directamente
     }
 
     public Rectangle obtenerRectangulo (){
-        return new Rectangle(x + 10, y + 10, 40, 40);  // Rectángulo más pequeño para colisiones precisas
+        return new Rectangle(x + 10, y + 10, 55, 55);  // Rectángulo más amplio para el carro más grande
     }
 
 
     //se ejecuta por cada iteracion del ciclo de juego 
     @Override
     public void pintar(GraphicsContext graficos){
-        // Dibujar nave simple (sin animaciones complejas)
-        if (juego.imagenes.containsKey("Nave") && juego.imagenes.get("Nave") != null && !juego.imagenes.get("Nave").isError()) {
-            graficos.drawImage(juego.imagenes.get("Nave"), x, y, 60, 60);
+        // Dibujar vehículo simple (sin animaciones complejas)
+        if (juego.imagenes.containsKey("Carro") && juego.imagenes.get("Carro") != null && !juego.imagenes.get("Carro").isError()) {
+            graficos.drawImage(juego.imagenes.get("Carro"), x, y, 80, 80);
         } else {
             graficos.setFill(Color.CYAN);
-            graficos.fillOval(x, y, 60, 60);
+            graficos.fillOval(x, y, 80, 80);
             graficos.setStroke(Color.BLACK);
-            graficos.strokeOval(x, y, 60, 60);
+            graficos.strokeOval(x, y, 80, 80);
         }
 
-        // Pintar proyectiles
-        for (Proyectil proyectil : proyectiles) {
-            proyectil.pintar(graficos);
-        }
     }
 
     @Override
@@ -149,13 +114,6 @@ public class JugadorAnimado extends ObjetoJuego {
             y += velocidad;
         }
 
-        // Mover proyectiles
-        for (Proyectil proyectil : proyectiles) {
-            proyectil.mover();
-        }
-
-        // Limpiar proyectiles inactivos
-        limpiarProyectiles();
 
         // Animaciones automáticas para scroll vertical
         if (juego.izquierda || juego.derecha) {

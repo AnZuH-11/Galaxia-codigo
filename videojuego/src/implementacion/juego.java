@@ -12,6 +12,9 @@ import javafx.scene.image.Image;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.application.Platform;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
@@ -45,15 +48,17 @@ public class juego extends Application{
     public static boolean abajo;
     public static boolean izquierda;
     public static boolean derecha;
-    public static boolean disparar;
     public static HashMap<String, Image> imagenes;
     private ArrayList<Tile> tiles;
     private ArrayList<Enemigo> enemigos;
     private ArrayList<Obstaculo> obstaculos;
     private ArrayList<Item> items;  // Items dinámicos
+    private ArrayList<Proyectil> proyectiles;
     private GestorPuntuaciones gestor;
     private GestorTop10 gestorTop10;
     private long tiempoDesdeUltimoEnemigo = 0;
+    private long tiempoDesdeUltimoDisparo = 0;
+    private long intervaloDisparo = 300; // ms entre disparos
     private long tiempoGeneracionEnemigos = 2000; // ms entre generaciones
     private long tiempoDesdeUltimoObstaculo = 0;
     private long tiempoGeneracionObstaculos = 3000; // ms entre generaciones de obstáculos
@@ -64,6 +69,14 @@ public class juego extends Application{
     private int contadorNumObstaculosGenerados = 0;
     private boolean juegoTerminado = false;
     private String nombreJugador = null;  // Nombre del jugador actual
+    private boolean escudoActivo = false;
+    private int escudoTiempoRestante = 0;
+    private final int duracionEscudo = 180; // frames de escudo activo (~3s a 60fps)
+    private int turboTiempoRestante = 0;
+    private boolean turboDisponible = true;
+    private int escudosDisponibles = 1;
+    private int reparacionesDisponibles = 1;
+    private final int maxVidas = 5;
     private boolean menuDialogoMostrado = false;
     private int posicionYMasArriba = 0;                  // Altura más alta alcanzada por el jugador
     private int limiteRetroceso = 120;                    // No permitir retroceso mayor a este valor
@@ -72,21 +85,22 @@ public class juego extends Application{
     private EstadoJuego estadoActual = EstadoJuego.MENU;
     // private int posicionYMasArriba = 0; // Controlar retroceso - comentado con scroll
     // private int posicionYMasArriba = 0; // Controlar retroceso - comentado con scroll
-    private int tilemap[][]={ 
-        {5,5,0,0,0,5,5,0,0,0,5,5,5,0,0,0,5,5,5,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,7,7,7,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,7,7,7,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5},
-        {5,5,0,0,0,5,5,0,0,0,5,5,5,0,0,0,5,5,5,5},
-    };
+ private int tilemap[][] = {
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0},
+    {0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0}
+};
+
 
     public static void main(String[] args) throws Exception {
         launch(args);
@@ -134,22 +148,92 @@ public class juego extends Application{
             Item item = items.get(i);
             jugadorAnimado.verificarColisionesItem(item);
             if (item.isCapturado()) {
-                gestor.agregarPuntos(500); // Items dan 500 puntos
+                if ("itemEscudo".equals(item.getNombreImagen())) {
+                    escudoActivo = true;
+                    escudoTiempoRestante = duracionEscudo;
+                    gestor.agregarPuntos(300); // Puntos por recoger power-up
+                } else {
+                    gestor.agregarPuntos(500); // Items dan 500 puntos
+                }
                 items.remove(i);
             }
         }
         
+        if (escudoTiempoRestante > 0) {
+            escudoTiempoRestante--;
+            if (escudoTiempoRestante == 0) {
+                escudoActivo = false;
+            }
+        }
+        
+        tiempoDesdeUltimoDisparo += 16;
+        
+        for (int i = proyectiles.size() - 1; i >= 0; i--) {
+            Proyectil proyectil = proyectiles.get(i);
+            proyectil.mover();
+
+            if (proyectil.getY() + proyectil.getAlto() < 0) {
+                proyectiles.remove(i);
+                continue;
+            }
+
+            boolean disparoEliminado = false;
+
+            for (int j = enemigos.size() - 1; j >= 0; j--) {
+                Enemigo enemigo = enemigos.get(j);
+                if (enemigo.getVidas() > 0 && proyectil.obtenerRectangulo().getBoundsInLocal()
+                        .intersects(enemigo.obtenerRectangulo().getBoundsInLocal())) {
+                    if (enemigo.getTipo() == 1) {
+                        enemigo.recibirDanio(proyectil.getDanio());
+                        if (enemigo.getVidas() <= 0) {
+                            enemigos.remove(j);
+                            gestor.agregarPuntos(200);
+                        }
+                        proyectiles.remove(i);
+                        disparoEliminado = true;
+                        break;
+                    }
+                }
+            }
+
+            if (disparoEliminado) {
+                continue;
+            }
+
+            for (int j = obstaculos.size() - 1; j >= 0; j--) {
+                Obstaculo obstaculo = obstaculos.get(j);
+                if (proyectil.obtenerRectangulo().getBoundsInLocal()
+                        .intersects(obstaculo.obtenerRectangulo().getBoundsInLocal())) {
+                    if (obstaculo.getTipo() == 1 && obstaculo.isDestructible()) {
+                        obstaculo.recibirDanio(proyectil.getDanio());
+                        if (obstaculo.estaDestruido()) {
+                            obstaculos.remove(j);
+                            gestor.agregarPuntos(100);
+                        }
+                        proyectiles.remove(i);
+                        disparoEliminado = true;
+                    }
+                    break;
+                }
+            }
+        }
+
         jugadorAnimado.calcularFrame(t);
         int xAnterior = jugadorAnimado.getX();
         int yAnterior = jugadorAnimado.getY();
         jugadorAnimado.mover();
 
-        // Scroll controlado por la posición del jugador.
-        actualizarScrollPorJugador();
+        // Scroll automático del escenario para que el fondo avance solo.
+        int velocidadScroll = 4;
+        if (turboTiempoRestante > 0) {
+            velocidadScroll = 8;
+            turboTiempoRestante--;
+            if (turboTiempoRestante == 0) {
+                turboDisponible = false;
+            }
+        }
+        desplazarEscenario(velocidadScroll);
         regenerarTilemap();
-
-        // Para scroll automático vertical, descomentar esta línea y comentar el control por posición del jugador.
-        // desplazarEscenario(2);
 
         verificarColisionConTiles(xAnterior, yAnterior);
 
@@ -189,10 +273,15 @@ public class juego extends Application{
             e.moveTowardPlayer(jugadorAnimado);
             e.mover();
 
-            // Verificar colisión con jugador - Restar vida
+// Verificar colisión con jugador - Restar vida o usar escudo
             if (e.getVidas() > 0 && e.obtenerRectangulo().getBoundsInLocal()
                     .intersects(jugadorAnimado.obtenerRectangulo().getBoundsInLocal())) {
-                jugadorAnimado.setVidas(jugadorAnimado.getVidas() - 1);
+                if (escudoActivo) {
+                    escudoActivo = false;
+                    escudosDisponibles = Math.max(0, escudosDisponibles - 1);
+                } else {
+                    jugadorAnimado.setVidas(jugadorAnimado.getVidas() - 1);
+                }
                 e.recibirDanio(e.getVidas());  // Destruir enemigo tras colisión
                 
                 if (jugadorAnimado.getVidas() <= 0) {
@@ -200,21 +289,6 @@ public class juego extends Application{
                     mostrarGameOver();
                 }
                 continue;  // Evitar procesamiento adicional de este enemigo
-            }
-
-            // Verificar colisión con proyectiles
-            ArrayList<implementacion.clases.Proyectil> proyectiles = jugadorAnimado.getProyectiles();
-            for (int j = proyectiles.size() - 1; j >= 0; j--) {
-                implementacion.clases.Proyectil p = proyectiles.get(j);
-                if (e.getVidas() > 0 && e.obtenerRectangulo().getBoundsInLocal()
-                        .intersects(p.obtenerRectangulo().getBoundsInLocal())) {
-                    e.recibirDanio(p.getDanio());
-                    p.setActivo(false);
-                    gestor.agregarPuntos(10); // 10 puntos por enemigo dañado
-                    if (e.getVidas() <= 0) {
-                        gestor.agregarPuntos(50); // 50 puntos por enemigo destruido
-                    }
-                }
             }
 
             // Eliminar enemigos fuera de pantalla
@@ -228,27 +302,15 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
     Obstaculo obs = obstaculos.get(i);
     obs.mover();
 
-    // 🔥 COLISIÓN PROYECTIL VS OBSTÁCULO
-    ArrayList<Proyectil> proyectiles = jugadorAnimado.getProyectiles();
-
-    for (int j = proyectiles.size() - 1; j >= 0; j--) {
-        Proyectil p = proyectiles.get(j);
-
-        if (obs.obtenerRectangulo().getBoundsInLocal()
-            .intersects(p.obtenerRectangulo().getBoundsInLocal())) {
-            
-            if (obs.isDestructible()) {
-                obs.recibirDanio(1);
-            }
-
-            p.setActivo(false);
-        }
-    }
-
             // Verificar colisión con jugador - Restar vida
             if (obs.obtenerRectangulo().getBoundsInLocal()
                     .intersects(jugadorAnimado.obtenerRectangulo().getBoundsInLocal())) {
-                jugadorAnimado.setVidas(jugadorAnimado.getVidas() - 1);
+                if (escudoActivo) {
+                    escudoActivo = false;
+                    escudosDisponibles = Math.max(0, escudosDisponibles - 1);
+                } else {
+                    jugadorAnimado.setVidas(jugadorAnimado.getVidas() - 1);
+                }
                 obstaculos.remove(i);  // Eliminar obstáculo después de colisión
                 
                 if (jugadorAnimado.getVidas() <= 0) {
@@ -266,55 +328,51 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         }
     }
 
-    private void generarEnemigo() {
-        int tipo;
-    if (contadorNumEnemigosGenerados < 10) {
-        tipo = 1;
-    } else if (contadorNumEnemigosGenerados < 20) {
-        tipo = 2;
-    } else {
-    tipo = 3;
+private void generarEnemigo() {
+    // Alterna de forma planificada entre Carro Azul (1) y Camión (2)[cite: 1, 2]
+    int tipo = (contadorNumEnemigosGenerados % 2 == 0) ? 1 : 2;
+    
+    // Posiciones X centradas en los 3 carriles de la pista
+    int[] carrilesX = {220, 330, 440};
+    int x = carrilesX[contadorNumEnemigosGenerados % carrilesX.length];
+    
+    // Si el carril está muy cerca del jugador, moverlo al siguiente
+    if (Math.abs(x - jugadorAnimado.getX()) < 60) {
+        x = carrilesX[(contadorNumEnemigosGenerados + 1) % carrilesX.length];   
     }
     
-    int[] posicionesX = {100, 250, 400, 550};
-    int x = posicionesX[contadorNumEnemigosGenerados % posicionesX.length];
-    if (Math.abs(x - jugadorAnimado.getX()) < 80) {
-        x += 100; // lo mueve a otro carril   
-    }
-    int y = -150;
-    int vidas = tipo == 1 ? 1 : (tipo == 2 ? 2 : 4);
-    int velocidad = tipo == 1 ? 1 : (tipo == 2 ? 2 : 3);
+    int y = -130; // Nace arriba fuera de la vista
+    int vidas = (tipo == 1) ? 1 : 2; // El camión tiene más vida
+    int velocidad = (tipo == 1) ? 3 : 2; // El carro azul es más rápido
         
-        Enemigo enemigo = new Enemigo(x, y, "enemigo" + tipo, velocidad, tipo, vidas);
-        enemigos.add(enemigo);
-        contadorNumEnemigosGenerados++;
-    }
-
+    Enemigo enemigo = new Enemigo(x, y, "enemigo" + tipo, velocidad, tipo, vidas);
+    enemigos.add(enemigo);
+    contadorNumEnemigosGenerados++;
+}
     private void generarObstaculo() {
-        int tipo = (contadorNumObstaculosGenerados % 3) + 1; // Rotar entre tipos 1, 2, 3 de los obstaculos 
         int[] posicionesX = {120, 300, 500};
         int x = posicionesX[contadorNumObstaculosGenerados % posicionesX.length];
-        int y = -50;
-        int vidas = 2; // Los obstáculos necesitan 2 disparos para destruirse
-        boolean destructible = tipo != 3; // Tipo 3 no se puede destruir
+        int y = -120; // Nace por encima de la pantalla y baja hacia el jugador
+        int tipo = 1;
+        int vidas = 2; // Los obstáculos tienen vida fija
+        boolean destructible = true;
         int velocidad = 2;
         
-        Obstaculo obstaculo = new Obstaculo(x, y, "obstaculo" + tipo, velocidad, tipo, vidas, destructible);
+        Obstaculo obstaculo = new Obstaculo(x, y, "obstaculo1", velocidad, tipo, vidas, destructible);
         obstaculos.add(obstaculo);
         contadorNumObstaculosGenerados++;
 
-
-
-
-        
     }
 
     private void generarItem() {
-        int x = 50 + (int)(Math.random() * 600);
-        int y = -50;
+        int[] posicionesX = {120, 300, 500};
+        int x = posicionesX[contadorNumObstaculosGenerados % posicionesX.length];
+        int y = -100;
         int velocidad = 1;  // Items caen lentamente
         
-        Item item = new Item(x, y, "itemVida", velocidad, 1);  // 1 vida al recoger
+        String tipoItem = Math.random() < 0.5 ? "itemVida" : "itemEscudo";
+        int cantidadVidas = "itemVida".equals(tipoItem) ? 1 : 0;
+        Item item = new Item(x, y, tipoItem, velocidad, cantidadVidas);
         items.add(item);
     }
 
@@ -323,11 +381,18 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         enemigos.clear();
         obstaculos.clear();
         items.clear();
+        proyectiles.clear();
         tiles.clear();
         gestor = new GestorPuntuaciones();
-        jugadorAnimado = new JugadorAnimado(325, 350, "Nave", 6, 3, "descanso");
+        jugadorAnimado = new JugadorAnimado(325, 350, "Carro", 6, 3, "descanso");
         posicionYMasArriba = jugadorAnimado.getY();
         juegoTerminado = false;
+        escudoActivo = false;
+        tiempoDesdeUltimoDisparo = 0;
+        turboTiempoRestante = 0;
+        turboDisponible = true;
+        escudosDisponibles = 1;
+        reparacionesDisponibles = 1;
         
         // Reinicializar tiles
         inicializarTiles();
@@ -363,19 +428,45 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         }
         menuDialogoMostrado = true;
 
-        TextInputDialog dialog = new TextInputDialog("Jugador");
-        dialog.setTitle("GALAXIA");
-        dialog.setHeaderText("Bienvenido a GALAXIA");
-        dialog.setContentText("¿Cuál es tu nombre?");
+        while (true) {
+            TextInputDialog dialog = new TextInputDialog("Jugador");
+            dialog.setTitle("RETRO ROAD RUSH");
+            dialog.setHeaderText("Bienvenido a RETRO ROAD RUSH");
+            dialog.setContentText("¿Cuál es tu nombre?");
 
-        Optional<String> resultado = dialog.showAndWait();
-        if (resultado.isPresent()) {
-            nombreJugador = resultado.get().trim();
-            if (nombreJugador.isEmpty()) {
-                nombreJugador = "Jugador";
+            Optional<String> resultado = dialog.showAndWait();
+
+            if (resultado.isPresent()) {
+                nombreJugador = resultado.get().trim();
+                if (nombreJugador.isEmpty()) {
+                    Alert aviso = new Alert(Alert.AlertType.INFORMATION, "Debes ingresar tu nombre", ButtonType.OK);
+                    aviso.setHeaderText(null);
+                    aviso.setTitle("Nombre requerido");
+                    aviso.showAndWait();
+                    // loop to re-prompt
+                    continue;
+                }
+                // Nombre válido
+                break;
+            } else {
+                // Usuario pulsó Cancelar o cerró el diálogo: preguntar si desea salir
+                Alert confirmar = new Alert(Alert.AlertType.CONFIRMATION, "¿Deseas salir del juego?", ButtonType.YES, ButtonType.NO);
+                confirmar.setHeaderText(null);
+                confirmar.setTitle("Salir");
+                Optional<ButtonType> resp = confirmar.showAndWait();
+                if (resp.isPresent() && resp.get() == ButtonType.YES) {
+                    Platform.exit();
+                    System.exit(0);
+                    return;
+                } else {
+                    Alert aviso = new Alert(Alert.AlertType.INFORMATION, "Debes ingresar tu nombre", ButtonType.OK);
+                    aviso.setHeaderText(null);
+                    aviso.setTitle("Nombre requerido");
+                    aviso.showAndWait();
+                    // loop to re-prompt
+                    continue;
+                }
             }
-        } else {
-            nombreJugador = "Jugador";
         }
     }
 
@@ -385,14 +476,15 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         
         gestor = new GestorPuntuaciones();
         gestorTop10 = new GestorTop10();
-        jugadorAnimado = new JugadorAnimado(325, 350, "Nave", 6, 3, "descanso");
+        jugadorAnimado = new JugadorAnimado(325, 350, "Carro", 6, 3, "descanso");
         posicionYMasArriba = jugadorAnimado.getY();
-        fondo = new Fondo(0, 0, "Background", "Background2", 2);
+        fondo = new Fondo(0, 0, "Background", "Background2", 4);
         inicializarTiles();
         
         enemigos = new ArrayList<>();
         obstaculos = new ArrayList<>();
         items = new ArrayList<>();  // ArrayList de items dinámicos
+        proyectiles = new ArrayList<>();
         
         root = new Group();
         escena = new Scene(root, 700, 500);
@@ -505,33 +597,30 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
     }
 
     public void cargarImagenes(){
-        // Cargar fondo galaxia
-        imagenes.put("Background", cargarImagen("Background", "imagenes/FondoG.jpg"));
-        imagenes.put("Background2", cargarImagen("Background2", "imagenes/FondoG.jpg"));
+        // Cargar fondo de la pista
+        imagenes.put("Background", cargarImagen("Background", "imagenes/Pista.png"));
+        imagenes.put("Background2", cargarImagen("Background2", "imagenes/Pista.png"));
         
-        // Cargar nave del jugador
-        imagenes.put("Nave", cargarImagen("Nave", "imagenes/Nave.png"));
-        
-        // Cargar tilemap galaxia
+        // Cargar carro del jugador
+        imagenes.put("Carro", cargarImagen("Carro", "imagenes/Carro.png"));
+      
+        // Cargar tilemap de la pista
         imagenes.put("tilemapG", cargarImagen("tilemapG", "imagenes/tilemapG.png"));
         
-        // Cargar items de vida
-        imagenes.put("itemVida", cargarImagen("itemVida", "imagenes/corazon.png"));
-        
-        // Cargar proyectil
-        imagenes.put("proyectil", cargarImagen("proyectil", "imagenes/proyectil.png"));
+        // Cargar items de vida / escudo
+        imagenes.put("itemVida", cargarImagen("itemVida", "imagenes/Vida.png"));
+        imagenes.put("itemEscudo", cargarImagen("itemEscudo", "imagenes/Reparacion.png"));
         
         // Cargar enemigos
-        imagenes.put("enemigo1", cargarImagen("enemigo1", "imagenes/enemigo1.png"));
-        imagenes.put("enemigo2", cargarImagen("enemigo2", "imagenes/enemigo2.png"));
-        imagenes.put("enemigo3", cargarImagen("enemigo3", "imagenes/enemigo3.png"));
-
+        imagenes.put("enemigo1", cargarImagen("enemigo1", "imagenes/enemigo 1.png"));
+        imagenes.put("enemigo2", cargarImagen("enemigo2", "imagenes/EnemigoC2.png"));
+         
+        // Cargar proyectil
+        imagenes.put("proyectil", cargarImagen("proyectil", "imagenes/proyectil.png"));
+    
         // Cargar obstáculos
-        imagenes.put("obstaculo1", cargarImagen("obstaculo1", "imagenes/obstaculo1.png"));
-        imagenes.put("obstaculo2", cargarImagen("obstaculo2", "imagenes/obstaculo2.png"));
-        imagenes.put("obstaculo3", cargarImagen("obstaculo3", "imagenes/obstaculo3.png"));
+        imagenes.put("obstaculo1", cargarImagen("obstaculo1", "imagenes/Obsta1.png"));
     }
-
     private static final double ANCHO_ORIGINAL = 700.0;
     private static final double ALTO_ORIGINAL = 500.0;
 
@@ -629,7 +718,7 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         if (estadoActual == EstadoJuego.MENU) {
             mostrarMenu();
         } else {
-            // Dibujar fondo galaxia
+            // Dibujar fondo carretera
             fondo.pintar(graficos);
             
             // Dibujar tilemap dinámico
@@ -651,24 +740,36 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
             for (Item item : items) {
                 item.pintar(graficos);
             }
-            
+
+            // Dibujar proyectiles activos
+            for (Proyectil proyectil : proyectiles) {
+                proyectil.pintar(graficos);
+            }
+             
             jugadorAnimado.pintar(graficos);
             
             // Panel de estado (vida + puntuación)
-            double panelX = 470;
+            double panelX = 450;
             double panelY = 10;
-            double panelWidth = 210;
-            double panelHeight = 60;
-            graficos.setFill(new Color(0, 0, 0, 0.65));
-            graficos.fillRoundRect(panelX, panelY, panelWidth, panelHeight, 15, 15);
+            double panelWidth = 240;
+            double panelHeight = 90;
+            graficos.setFill(new Color(0, 0, 0, 0.75));
+            graficos.fillRoundRect(panelX, panelY, panelWidth, panelHeight, 18, 18);
             graficos.setStroke(Color.WHITE);
             graficos.setLineWidth(2);
-            graficos.strokeRoundRect(panelX, panelY, panelWidth, panelHeight, 15, 15);
+            graficos.strokeRoundRect(panelX, panelY, panelWidth, panelHeight, 18, 18);
             
             graficos.setFill(Color.WHITE);
-            graficos.setFont(new Font("Arial", 16));
-            graficos.fillText("Vidas: " + jugadorAnimado.getVidas(), panelX + 15, panelY + 22);
-            graficos.fillText("Puntos: " + gestor.getPuntuacionActual(), panelX + 15, panelY + 45);
+            graficos.setFont(new Font("Arial", 18));
+            graficos.fillText("Vidas: " + jugadorAnimado.getVidas(), panelX + 15, panelY + 28);
+            graficos.fillText("Puntos: " + gestor.getPuntuacionActual(), panelX + 15, panelY + 55);
+
+            if (escudoActivo) {
+                graficos.setFill(Color.LIGHTBLUE);
+                graficos.setFont(new Font("Arial", 16));
+                graficos.fillText("Escudo activo (" + escudoTiempoRestante + ")", panelX + 15, panelY + 80);
+            }
+
 
             if (System.currentTimeMillis() - tiempoColisionTileMensaje <= 1500) {
                 graficos.setFill(Color.YELLOW);
@@ -720,7 +821,7 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         // Título
         graficos.setFill(Color.CYAN);
         graficos.setFont(new Font("Arial", 48));
-        graficos.fillText("GALAXIA", 230, 100);
+        graficos.fillText("RETRO ROAD RUSH", 140, 100);
         
         // Mostrar nombre del jugador
         graficos.setFill(Color.LIME);
@@ -747,6 +848,8 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
         graficos.setFill(Color.LIME);
         graficos.setFont(new Font("Arial", 18));
         graficos.fillText("Presiona ENTER para comenzar", 150, 450);
+        graficos.setFont(new Font("Arial", 14));
+        graficos.fillText("Presiona C para limpiar el TOP 10", 180, 475);
     }
 
     public void gestionEventos(){
@@ -770,14 +873,41 @@ for (int i = obstaculos.size() - 1; i >= 0; i--) {
                     case DOWN:
                         abajo = true;
                         break;
-                    case SPACE:
-                        jugadorAnimado.disparar();
-                        break;
-                    case P:
+                            case P:
                         if (estadoActual == EstadoJuego.JUGANDO) {
                             estadoActual = EstadoJuego.PAUSA;
                         } else if (estadoActual == EstadoJuego.PAUSA) {
                             estadoActual = EstadoJuego.JUGANDO;
+                        }
+                        break;
+                            case SPACE:
+                                if (estadoActual == EstadoJuego.JUGANDO && tiempoDesdeUltimoDisparo >= intervaloDisparo) {
+                                    int proyectilX = jugadorAnimado.getX() + 20;
+                                    int proyectilY = jugadorAnimado.getY() - 10;
+                                    proyectiles.add(new Proyectil(proyectilX, proyectilY, "proyectil", 12, 1));
+                                    tiempoDesdeUltimoDisparo = 0;
+                                }
+                                break;
+                            case DIGIT1:
+                                if (estadoActual == EstadoJuego.JUGANDO && turboDisponible) {
+                                    turboTiempoRestante = 120; // turbo por 120 frames
+                                    turboDisponible = false;
+                                }
+                                break;
+                            case DIGIT2:
+                                if (estadoActual == EstadoJuego.JUGANDO && escudosDisponibles > 0 && !escudoActivo) {
+                                    escudoActivo = true;
+                                }
+                                break;
+                            case DIGIT3:
+                                if (estadoActual == EstadoJuego.JUGANDO && reparacionesDisponibles > 0 && jugadorAnimado.getVidas() < maxVidas) {
+                                    jugadorAnimado.setVidas(jugadorAnimado.getVidas() + 1);
+                                    reparacionesDisponibles--;
+                        }
+                        break;
+                    case C:
+                        if (estadoActual == EstadoJuego.MENU) {
+                            gestorTop10.limpiarPuntuaciones();
                         }
                         break;
                     case ENTER:

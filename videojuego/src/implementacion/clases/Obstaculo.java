@@ -9,7 +9,7 @@ import implementacion.juego;
 public class Obstaculo extends ObjetoJuego {
     private int tipo; // 1, 2, 3 para diferentes tipos de obstáculos
     private int vidas;
-    private boolean destructible; // Si se puede destruir con proyectiles
+    private boolean destructible; // Si se puede destruir con daño del jugador
 
     public Obstaculo(int x, int y, String nombreImagen, int velocidad, int tipo, int vidas, boolean destructible) {
         super(x, y, nombreImagen, velocidad);
@@ -20,23 +20,23 @@ public class Obstaculo extends ObjetoJuego {
         // Establecer dimensiones según el tipo
         Image img = juego.imagenes.get(nombreImagen);
         if (img != null && !img.isError()) {
-            this.ancho = (int) img.getWidth();
-            this.alto = (int) img.getHeight();
+            this.ancho = 120;
+            this.alto = 120;
         } else {
-            this.ancho = 50;
-            this.alto = 50;
+            this.ancho = 120;
+            this.alto = 120;
         }
     }
 
     @Override
     public void pintar(GraphicsContext graficos) {
         if (vidas > 0 && juego.imagenes.containsKey(nombreImagen) && juego.imagenes.get(nombreImagen) != null && !juego.imagenes.get(nombreImagen).isError()) {
-            graficos.drawImage(juego.imagenes.get(nombreImagen), x, y, 80, 80);
+            graficos.drawImage(juego.imagenes.get(nombreImagen), x, y, 120, 120);
         } else if (vidas > 0) {
             graficos.setFill(Color.GRAY);
-            graficos.fillRect(x, y, 80, 80);
+            graficos.fillRect(x, y, 120, 120);
             graficos.setStroke(Color.BLACK);
-            graficos.strokeRect(x, y, 80, 80);
+            graficos.strokeRect(x, y, 120, 120);
         }
     }
 
@@ -47,7 +47,7 @@ public class Obstaculo extends ObjetoJuego {
     }
 
     public Rectangle obtenerRectangulo() {
-        return new Rectangle(x + 8, y + 8, 64, 64);  // Rectángulo proporcional al tamaño 80x80
+        return new Rectangle(x + 10, y + 10, 80, 80);  // Rectángulo proporcional al tamaño 100x100
     }
 
     public int getTipo() {

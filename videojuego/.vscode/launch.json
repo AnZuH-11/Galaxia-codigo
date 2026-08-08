@@ -1,7 +1,4 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
         {
@@ -9,15 +6,9 @@
             "name": "juego",
             "request": "launch",
             "mainClass": "implementacion.juego",
-            "projectName": "videojuego_4d6011eb"
-        },
-        {
-            "type": "java",
-            "name": "juego",
-            "request": "launch",
-            "mainClass": "implementacion.juego",
-            "projectName": "videojuego_b13293df",
-            "vmArgs": "--module-path C:\\Users\\carol\\Desktop\\POO\\openjfx-26_windows-x64_bin-sdk\\javafx-sdk-26\\lib --add-modules javafx.controls,javafx.fxml"
+            "projectName": "videojuego",
+            "console": "integratedTerminal",
+            "vmArgs": "--module-path C:\\Users\\carol\\Desktop\\POO\\openjfx-26_windows-x64_bin-sdk\\javafx-sdk-26\\lib --add-modules javafx.controls,javafx.graphics,javafx.fxml -Dprism.order=d3d"
         },
         {
             "type": "java",
